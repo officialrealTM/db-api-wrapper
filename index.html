@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DB Routenplaner</title>
+    <style>
+        :root {
+            --primary: #EC0016;
+            --secondary: #fce8e9;
+            --dark: #131821;
+            --light: #ffffff;
+            --gray: #646973;
+            --bg: #f8f9fa;
+            --surface: #ffffff;
+            --border-color: #e1e8ed;
+            --divider: #f1f1f1;
+            --badge-bg: #f1f5f8;
+            --stopover-bg: #f8f9fa;
+        }
+
+        [data-theme="dark"] {
+            --secondary: #2d1010;
+            --dark: #e8e8e8;
+            --gray: #8a8a9a;
+            --bg: #0f0f0f;
+            --surface: #1e1e1e;
+            --border-color: #2e2e2e;
+            --divider: #2a2a2a;
+            --badge-bg: #2a2a2a;
+            --stopover-bg: #181818;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--dark);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+            background: var(--surface);
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--primary) 0%, #a8000f 100%);
+            padding: 30px;
+            color: var(--light);
+            text-align: center;
+            position: relative;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            border-radius: 50%;
+            width: 36px;
+            height: 36px;
+            font-size: 17px;
+            line-height: 1;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.35);
+        }
+
+        .header h1 {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            font-size: 14px;
+            opacity: 0.8;
+        }
+
+        .search-form {
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .input-group {
+            position: relative;
+        }
+
+        .input-group label {
+            display: block;
+            font-size: 14px;
+            font-weight: 500;
+            margin-bottom: 8px;
+            color: var(--dark);
+        }
+
+        .input-wrapper {
+            position: relative;
+        }
+
+        .input-wrapper input {
+            width: 100%;
+            padding: 15px 20px;
+            border: 2px solid var(--border-color);
+            border-radius: 10px;
+            font-size: 16px;
+            transition: all 0.2s ease;
+            outline: none;
+            background: var(--surface);
+            color: var(--dark);
+        }
+
+        .input-wrapper input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 4px rgba(236, 0, 22, 0.1);
+        }
+
+        /* Suggestions Dropdown */
+        .suggestions {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: var(--surface);
+            border-radius: 0 0 10px 10px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.15);
+            max-height: 250px;
+            overflow-y: auto;
+            z-index: 10;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(-10px);
+            transition: all 0.2s ease;
+            border: 1px solid var(--border-color);
+            border-top: none;
+        }
+
+        .suggestions.active {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+
+        .suggestion-item {
+            padding: 12px 20px;
+            cursor: pointer;
+            border-bottom: 1px solid var(--divider);
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .suggestion-item:last-child {
+            border-bottom: none;
+        }
+
+        .suggestion-item:hover, .suggestion-item.selected {
+            background-color: var(--secondary);
+        }
+
+        .suggestion-icon {
+            color: var(--primary);
+            font-size: 18px;
+        }
+
+        .btn-search {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 16px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-top: 10px;
+        }
+
+        .btn-search:hover {
+            background-color: #cc0014;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(236, 0, 22, 0.3);
+        }
+
+        .btn-search:active {
+            transform: translateY(0);
+        }
+
+        /* Results Area */
+        .results-container {
+            padding: 0 30px 30px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: var(--gray);
+            display: none;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .journey-card {
+            background: var(--surface);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 15px;
+            transition: transform 0.2s, box-shadow 0.2s;
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+
+        .journey-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.05);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .journey-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid var(--divider);
+        }
+
+        .journey-times {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--dark);
+        }
+
+        .journey-duration {
+            font-size: 14px;
+            color: var(--gray);
+            background: var(--badge-bg);
+            padding: 4px 10px;
+            border-radius: 20px;
+        }
+
+        .leg {
+            display: flex;
+            margin-bottom: 15px;
+            position: relative;
+        }
+
+        .leg:last-child {
+            margin-bottom: 0;
+        }
+
+        .leg-timeline {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-right: 15px;
+            min-width: 20px;
+        }
+
+        .leg-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--primary);
+            border: 2px solid white;
+            box-shadow: 0 0 0 2px var(--primary);
+            z-index: 2;
+        }
+
+        .leg.walking .leg-dot {
+            background: var(--surface);
+            border: 2px solid var(--gray);
+            box-shadow: none;
+        }
+
+        .leg-line {
+            flex-grow: 1;
+            width: 2px;
+            background: var(--primary);
+            margin: 4px 0;
+            min-height: 20px;
+        }
+
+        .leg.walking .leg-line {
+            background: repeating-linear-gradient(to bottom, var(--gray) 0, var(--gray) 4px, transparent 4px, transparent 8px);
+        }
+        
+        .leg:last-child .leg-line {
+            display: none;
+        }
+
+        .leg-content {
+            flex-grow: 1;
+            padding-bottom: 15px;
+        }
+
+        .leg-time {
+            font-weight: 600;
+            font-size: 14px;
+            margin-bottom: 2px;
+        }
+
+        .leg-station {
+            font-size: 15px;
+            margin-bottom: 5px;
+        }
+
+        .leg-transport {
+            display: inline-block;
+            background: var(--primary);
+            color: white;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .leg.walking .leg-transport {
+            background: var(--gray);
+        }
+
+        .leg-direction {
+            font-size: 13px;
+            color: var(--gray);
+            margin-left: 5px;
+        }
+
+        .stopovers {
+            margin: 10px 0;
+            padding: 10px;
+            background: var(--stopover-bg);
+            border-radius: 8px;
+            font-size: 13px;
+        }
+        
+        .stopovers summary {
+            cursor: pointer;
+            color: var(--primary);
+            font-weight: 500;
+            outline: none;
+        }
+
+        .stopovers-list {
+            margin-top: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            border-left: 2px solid var(--border-color);
+            padding-left: 10px;
+            margin-left: 5px;
+        }
+
+        .stopover-item {
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .stopover-time {
+            color: var(--gray);
+            min-width: 45px;
+        }
+
+        .no-results {
+            text-align: center;
+            padding: 30px;
+            color: var(--gray);
+            display: none;
+        }
+        .options-toggle {
+            color: var(--primary);
+            font-size: 14px;
+            font-weight: 600;
+            text-align: center;
+            cursor: pointer;
+            padding: 10px 0;
+            user-select: none;
+        }
+
+        .options-container {
+            display: none;
+            flex-direction: column;
+            gap: 15px;
+            background: var(--secondary);
+            padding: 15px;
+            border-radius: 10px;
+        }
+
+        .options-container.active {
+            display: flex;
+        }
+
+        .options-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        
+        input[type="datetime-local"], input[type="number"] {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid var(--border-color);
+            border-radius: 10px;
+            font-size: 14px;
+            transition: all 0.2s ease;
+            outline: none;
+            background: var(--surface);
+            color: var(--dark);
+        }
+        
+        input[type="datetime-local"]:focus, input[type="number"]:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 4px rgba(236, 0, 22, 0.1);
+        }
+        
+        .delay-late {
+            color: #e74c3c;
+            font-weight: 600;
+            font-size: 0.9em;
+            margin-left: 4px;
+        }
+        .delay-early {
+            color: #27ae60;
+            font-weight: 600;
+            font-size: 0.9em;
+            margin-left: 4px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>DB Routenplaner</h1>
+        <p>Deutsche Bahn API Wrapper</p>
+        <button class="theme-toggle" id="themeToggle" aria-label="Dark Mode umschalten">🌙</button>
+    </div>
+
+    <form class="search-form" id="searchForm">
+        <div class="input-group">
+            <label for="startInput">Start</label>
+            <div class="input-wrapper">
+                <input type="text" id="startInput" placeholder="Z.B. Frankfurt(Main)Hbf" autocomplete="off" required>
+                <div class="suggestions" id="startSuggestions"></div>
+            </div>
+            <input type="hidden" id="startId">
+        </div>
+
+        <div class="input-group">
+            <label for="destInput">Ziel</label>
+            <div class="input-wrapper">
+                <input type="text" id="destInput" placeholder="Z.B. Berlin Hbf" autocomplete="off" required>
+                <div class="suggestions" id="destSuggestions"></div>
+            </div>
+            <input type="hidden" id="destId">
+        </div>
+
+        <div class="input-group">
+            <label for="departureTime">Abfahrtszeit</label>
+            <input type="datetime-local" id="departureTime">
+        </div>
+
+        <div class="options-toggle" id="optionsToggle">Erweiterte Optionen einblenden ▼</div>
+        
+        <div class="options-container" id="optionsContainer">
+            <div class="input-group">
+                <label>Verkehrsmittel</label>
+                <div class="options-group">
+                    <label class="checkbox-label"><input type="checkbox" name="product" value="long-distance-train" checked> ICE/IC/EC</label>
+                    <label class="checkbox-label"><input type="checkbox" name="product" value="regional-train" checked> RE/RB/S-Bahn</label>
+                    <label class="checkbox-label"><input type="checkbox" name="product" value="tram" checked> Straßenbahn</label>
+                    <label class="checkbox-label"><input type="checkbox" name="product" value="bus" checked> Bus</label>
+                    <label class="checkbox-label"><input type="checkbox" name="product" value="subway" checked> U-Bahn</label>
+                    <label class="checkbox-label"><input type="checkbox" name="product" value="ferry" checked> Fähre</label>
+                </div>
+            </div>
+
+            <div class="input-group">
+                <label>Besondere Anforderungen</label>
+                <div class="options-group">
+                    <label class="checkbox-label"><input type="checkbox" id="optBike"> Fahrradmitnahme</label>
+                    <label class="checkbox-label"><input type="checkbox" id="optWheelchair"> Rollstuhlgerecht</label>
+                </div>
+            </div>
+
+            <div class="input-group">
+                <label for="optTransfers">Max. Umstiege</label>
+                <input type="number" id="optTransfers" min="0" max="10" placeholder="Unbegrenzt">
+            </div>
+
+            <div class="input-group">
+                <label for="optResults">Anzahl Verbindungen</label>
+                <input type="number" id="optResults" min="1" max="20" placeholder="Standard: 5">
+            </div>
+        </div>
+
+        <button type="submit" class="btn-search">Verbindung suchen</button>
+    </form>
+
+    <div class="loading" id="loadingIndicator">Suche Verbindungen...</div>
+    <div class="no-results" id="noResults">Keine Verbindungen gefunden.</div>
+    <div class="results-container" id="resultsContainer"></div>
+</div>
+
+<script>
+    const API_BASE = 'http://localhost:3000';
+
+    // Dark mode
+    const themeToggle = document.getElementById('themeToggle');
+    const savedTheme = localStorage.getItem('theme') ||
+        (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+
+    function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        themeToggle.textContent = theme === 'dark' ? '☀️' : '🌙';
+        localStorage.setItem('theme', theme);
+    }
+
+    applyTheme(savedTheme);
+    themeToggle.addEventListener('click', () => {
+        applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    });
+
+    // Elements
+    const startInput = document.getElementById('startInput');
+    const startSuggestions = document.getElementById('startSuggestions');
+    const startId = document.getElementById('startId');
+    
+    const destInput = document.getElementById('destInput');
+    const destSuggestions = document.getElementById('destSuggestions');
+    const destId = document.getElementById('destId');
+
+    const searchForm = document.getElementById('searchForm');
+    const resultsContainer = document.getElementById('resultsContainer');
+    const loadingIndicator = document.getElementById('loadingIndicator');
+    const noResults = document.getElementById('noResults');
+
+    const departureTime = document.getElementById('departureTime');
+    const optionsToggle = document.getElementById('optionsToggle');
+    const optionsContainer = document.getElementById('optionsContainer');
+    
+    // Set default datetime to now
+    const now = new Date();
+    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+    departureTime.value = now.toISOString().slice(0, 16);
+
+    optionsToggle.addEventListener('click', () => {
+        optionsContainer.classList.toggle('active');
+        if (optionsContainer.classList.contains('active')) {
+            optionsToggle.textContent = 'Erweiterte Optionen ausblenden ▲';
+        } else {
+            optionsToggle.textContent = 'Erweiterte Optionen einblenden ▼';
+        }
+    });
+
+    // Debounce function to prevent too many API calls
+    function debounce(func, wait) {
+        let timeout;
+        return function executedFunction(...args) {
+            const later = () => {
+                clearTimeout(timeout);
+                func(...args);
+            };
+            clearTimeout(timeout);
+            timeout = setTimeout(later, wait);
+        };
+    }
+
+    // Format time (e.g. 09:42)
+    function formatTime(isoString) {
+        if (!isoString) return '';
+        const date = new Date(isoString);
+        return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    // Format time with delay indicator
+    function formatTimeWithDelayHTML(plannedIso, actualIso, delaySeconds) {
+        if (!plannedIso && actualIso) return `<span>${formatTime(actualIso)}</span>`;
+        if (!plannedIso) return '';
+
+        const plannedStr = formatTime(plannedIso);
+        let diffMin = 0;
+
+        if (delaySeconds !== undefined && delaySeconds !== null) {
+            diffMin = Math.round(delaySeconds / 60);
+        } else if (actualIso && plannedIso !== actualIso) {
+            diffMin = Math.round((new Date(actualIso) - new Date(plannedIso)) / 60000);
+        }
+
+        if (diffMin !== 0) {
+            const delayClass = diffMin > 0 ? 'delay-late' : 'delay-early';
+            const delayText = diffMin > 0 ? `+${diffMin}` : `${diffMin}`;
+            return `<span>${plannedStr} <span class="${delayClass}">${delayText}</span></span>`;
+        }
+
+        return `<span>${plannedStr}</span>`;
+    }
+
+    // Format duration in minutes
+    function getDurationMinutes(start, end) {
+        const diffMs = new Date(end) - new Date(start);
+        return Math.round(diffMs / 60000);
+    }
+
+    // Fetch suggestions
+    const fetchSuggestions = async (query, suggestionsContainer, inputElement, idElement) => {
+        if (!query || query.length < 2) {
+            suggestionsContainer.innerHTML = '';
+            suggestionsContainer.classList.remove('active');
+            return;
+        }
+
+        try {
+            const response = await fetch(`${API_BASE}/locations?query=${encodeURIComponent(query)}`);
+            const data = await response.json();
+            
+            suggestionsContainer.innerHTML = '';
+            
+            if (data && data.length > 0) {
+                data.forEach(location => {
+                    const div = document.createElement('div');
+                    div.className = 'suggestion-item';
+                    
+                    // Icon based on type
+                    const icon = location.type === 'station' ? '🚆' : '📍';
+                    const locName = location.name || location.address || 'Unbekannt';
+                    
+                    div.innerHTML = `<span class="suggestion-icon">${icon}</span> ${locName}`;
+                    div.addEventListener('click', () => {
+                        inputElement.value = locName;
+                        idElement.value = location.id || locName;
+                        suggestionsContainer.innerHTML = '';
+                        suggestionsContainer.classList.remove('active');
+                    });
+                    suggestionsContainer.appendChild(div);
+                });
+                suggestionsContainer.classList.add('active');
+            } else {
+                suggestionsContainer.classList.remove('active');
+            }
+        } catch (err) {
+            console.error('Error fetching locations:', err);
+        }
+    };
+
+    // Attach debounced events
+    const debouncedStartSearch = debounce((v) => fetchSuggestions(v, startSuggestions, startInput, startId), 300);
+    const debouncedDestSearch = debounce((v) => fetchSuggestions(v, destSuggestions, destInput, destId), 300);
+
+    startInput.addEventListener('input', (e) => debouncedStartSearch(e.target.value));
+    destInput.addEventListener('input', (e) => debouncedDestSearch(e.target.value));
+
+    // Close dropdowns when clicking outside
+    document.addEventListener('click', (e) => {
+        if (e.target !== startInput && !startSuggestions.contains(e.target)) {
+            startSuggestions.classList.remove('active');
+        }
+        if (e.target !== destInput && !destSuggestions.contains(e.target)) {
+            destSuggestions.classList.remove('active');
+        }
+    });
+
+    // Handle form submission
+    searchForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        // Use ID if selected, otherwise use the text typed
+        const from = startId.value || startInput.value;
+        const to = destId.value || destInput.value;
+
+        resultsContainer.innerHTML = '';
+        noResults.style.display = 'none';
+        loadingIndicator.classList.add('active');
+
+        try {
+            let url = `${API_BASE}/journeys?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+            
+            if (departureTime.value) {
+                url += `&departure=${encodeURIComponent(new Date(departureTime.value).toISOString())}`;
+            }
+            
+            const products = Array.from(document.querySelectorAll('input[name="product"]:checked')).map(cb => cb.value).join(',');
+            if (products) url += `&products=${products}`;
+            
+            if (document.getElementById('optBike').checked) url += `&bike=true`;
+            if (document.getElementById('optWheelchair').checked) url += `&accessibility=complete`;
+
+            const transfers = document.getElementById('optTransfers').value;
+            if (transfers !== '') url += `&transfers=${transfers}`;
+
+            const results = document.getElementById('optResults').value;
+            if (results !== '') url += `&results=${results}`;
+
+            const response = await fetch(url);
+            const data = await response.json();
+            
+            loadingIndicator.classList.remove('active');
+
+            if (data.journeys && data.journeys.length > 0) {
+                renderJourneys(data.journeys);
+            } else {
+                noResults.style.display = 'block';
+            }
+        } catch (err) {
+            console.error('Error fetching journeys:', err);
+            loadingIndicator.classList.remove('active');
+            noResults.style.display = 'block';
+            noResults.textContent = 'Fehler beim Laden der Verbindungen.';
+        }
+    });
+
+    function renderJourneys(journeys) {
+        journeys.forEach(journey => {
+            const card = document.createElement('div');
+            card.className = 'journey-card';
+
+            // Calculate overall times
+            const firstLeg = journey.legs[0];
+            const lastLeg = journey.legs[journey.legs.length - 1];
+            const depTime = formatTimeWithDelayHTML(firstLeg.plannedDeparture || firstLeg.departure, firstLeg.departure, firstLeg.departureDelay);
+            const arrTime = formatTimeWithDelayHTML(lastLeg.plannedArrival || lastLeg.arrival, lastLeg.arrival, lastLeg.arrivalDelay);
+            const duration = getDurationMinutes(firstLeg.departure, lastLeg.arrival);
+
+            // Header
+            card.innerHTML = `
+                <div class="journey-header">
+                    <div class="journey-times">${depTime} &mdash; ${arrTime}</div>
+                    <div class="journey-duration">${duration} min</div>
+                </div>
+                <div class="journey-legs">
+                    ${journey.legs.map((leg, index) => renderLeg(leg, index === journey.legs.length - 1)).join('')}
+                </div>
+            `;
+            resultsContainer.appendChild(card);
+        });
+    }
+
+    function renderLeg(leg, isLast) {
+        const isWalking = leg.walking;
+        const transportName = isWalking ? 'Fußweg' : (leg.line ? leg.line.name : 'Fahrt');
+        const direction = leg.direction ? `Richtung ${leg.direction}` : (isWalking ? `${leg.distance}m` : '');
+        
+        return `
+            <div class="leg ${isWalking ? 'walking' : ''}">
+                <div class="leg-timeline">
+                    <div class="leg-dot"></div>
+                    <div class="leg-line"></div>
+                </div>
+                <div class="leg-content">
+                    <div class="leg-time">${formatTimeWithDelayHTML(leg.plannedDeparture || leg.departure, leg.departure, leg.departureDelay)}</div>
+                    <div class="leg-station">${leg.origin.name || leg.origin.address || 'Unbekannt'}</div>
+                    <div style="margin-top: 8px; margin-bottom: 8px;">
+                        <span class="leg-transport">${transportName}</span>
+                        <span class="leg-direction">${direction}</span>
+                    </div>
+                    
+                    ${renderStopovers(leg.stopovers)}
+
+                    ${isLast ? `
+                        <div class="leg-time" style="margin-top:10px">${formatTimeWithDelayHTML(leg.plannedArrival || leg.arrival, leg.arrival, leg.arrivalDelay)}</div>
+                        <div class="leg-station">${leg.destination.name || leg.destination.address || 'Unbekannt'}</div>
+                    ` : ''}
+                </div>
+            </div>
+        `;
+    }
+
+    function renderStopovers(stopovers) {
+        if (!stopovers || stopovers.length <= 2) return '';
+        // stopovers array includes origin and destination. We want the intermediate ones.
+        const intermediates = stopovers.slice(1, -1);
+        if (intermediates.length === 0) return '';
+        
+        let listHtml = intermediates.map(stop => {
+            const timeHtml = formatTimeWithDelayHTML(
+                stop.plannedArrival || stop.plannedDeparture || stop.arrival || stop.departure, 
+                stop.arrival || stop.departure, 
+                stop.arrivalDelay !== undefined ? stop.arrivalDelay : stop.departureDelay
+            );
+            return `
+            <div class="stopover-item">
+                <span class="stopover-time">${timeHtml}</span>
+                <span>${stop.stop ? stop.stop.name : (stop.station ? stop.station.name : 'Unbekannt')}</span>
+            </div>
+            `;
+        }).join('');
+
+        return `
+            <details class="stopovers">
+                <summary>${intermediates.length} Zwischenhalte</summary>
+                <div class="stopovers-list">
+                    ${listHtml}
+                </div>
+            </details>
+        `;
+    }
+</script>
+
+</body>
+</html>

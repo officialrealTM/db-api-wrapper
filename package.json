@@ -1,0 +1,23 @@
+{
+  "name": "db-api-wrapper",
+  "version": "1.0.0",
+  "description": "Inoffizieller API-Wrapper für Fahrplandaten der Deutschen Bahn",
+  "main": "server.mjs",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "keywords": [
+    "deutsche-bahn",
+    "db",
+    "hafas",
+    "fahrplan",
+    "api"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "cors": "^2.8.6",
+    "db-vendo-client": "^6.10.11",
+    "express": "^5.2.1"
+  }
+}

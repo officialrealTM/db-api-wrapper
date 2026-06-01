@@ -1,0 +1,13 @@
+{
+  "port": 3000,
+  "locations": {
+    "defaultResults": 8
+  },
+  "journeys": {
+    "defaultResults": 5,
+    "includeStopovers": true
+  },
+  "departures": {
+    "defaultDuration": 60
+  }
+}
