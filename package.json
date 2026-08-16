@@ -1,23 +1,23 @@
 {
   "name": "db-api-wrapper",
   "version": "1.0.0",
-  "description": "Inoffizieller API-Wrapper für Fahrplandaten der Deutschen Bahn",
+  "description": "Inoffizieller API-Wrapper für Fahrplandaten des öffentlichen Nahverkehrs (via transitous.org/MOTIS)",
   "main": "server.mjs",
   "type": "module",
   "scripts": {
-    "start": "node server.mjs"
+    "start": "node --env-file-if-exists=.env server.mjs"
   },
   "keywords": [
     "deutsche-bahn",
-    "db",
-    "hafas",
+    "transitous",
+    "motis",
     "fahrplan",
     "api"
   ],
   "license": "MIT",
   "dependencies": {
+    "@motis-project/motis-fptf-client": "^6.6.0",
     "cors": "^2.8.6",
-    "db-vendo-client": "^6.10.11",
     "express": "^5.2.1"
   }
 }

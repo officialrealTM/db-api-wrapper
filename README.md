@@ -1,6 +1,8 @@
 # DB API Wrapper
 
-Ein leichtgewichtiger Wrapper für die Fahrplandaten der Deutschen Bahn. Die API nutzt die Open-Source-Bibliothek [`db-vendo-client`](https://github.com/public-transport/db-vendo-client), die das offizielle DB-Vendo-Backend anbindet. Damit lassen sich Verbindungen, Echtzeitverspätungen und Abfahrtszeiten im gesamten deutschen Fernverkehr und Nahverkehr strukturiert als JSON abfragen.
+Ein leichtgewichtiger Wrapper für Fahrplandaten des öffentlichen Nahverkehrs. Die API nutzt die Open-Source-Bibliothek [`@motis-project/motis-fptf-client`](https://github.com/motis-project/motis-fptf-client), die an [transitous.org](https://transitous.org) (ein offenes, community-betriebenes [MOTIS](https://motis-project.de/)-Backend mit GTFS-Daten europäischer Verkehrsunternehmen) angebunden ist. Damit lassen sich Verbindungen, Echtzeitverspätungen und Abfahrtszeiten strukturiert als JSON abfragen.
+
+> **Hinweis:** Das Projekt nutzte ursprünglich `db-vendo-client` mit direktem Zugriff auf das DB-Vendo-Backend. Deutsche Bahn blockiert seit 2026 per TLS-Fingerprinting nahezu alle Zugriffe darauf (siehe [db-vendo-client#46](https://github.com/public-transport/db-vendo-client/issues/46)), weshalb auf das offene, weiterhin funktionierende transitous.org-Backend umgestellt wurde. Die API-Endpunkte und Response-Felder sind unverändert.
 
 ## Wofür kann man das nutzen?
 
@@ -19,10 +21,16 @@ Ein leichtgewichtiger Wrapper für die Fahrplandaten der Deutschen Bahn. Die API
 npm install
 ```
 
+4. `.env.example` zu `.env` kopieren und `CONTACT` mit einer E-Mail-Adresse oder Website ausfüllen. Das ist Pflicht — der Server startet sonst nicht — und wird als Kontaktangabe im User-Agent an transitous.org gesendet.
+
+```bash
+cp .env.example .env
+```
+
 ## Server starten
 
 ```bash
-node server.mjs
+npm start
 ```
 
 Der Server läuft standardmäßig auf `http://localhost:3000`.
@@ -69,7 +77,7 @@ Alle Endpunkte geben JSON zurück.
 
 ### `GET /locations` — Haltestellen suchen
 
-Sucht Haltestellen, Adressen und Stationen anhand einer Texteingabe. Nützlich um Haltestellen-IDs (IBNRs) zu ermitteln.
+Sucht Haltestellen, Adressen und Stationen anhand einer Texteingabe. Nützlich um Haltestellen-IDs zu ermitteln.
 
 **Beispiel:**
 ```
@@ -98,8 +106,8 @@ GET http://localhost:3000/journeys?from=Frankfurt(Main)Hbf&to=Berlin+Hbf
 
 | Parameter | Pflicht | Beschreibung |
 |---|---|---|
-| `from` | ✅ | Stationsname oder IBNR (z.B. `8000105`) |
-| `to` | ✅ | Stationsname oder IBNR |
+| `from` | ✅ | Stationsname oder Stations-ID (aus `/locations`) |
+| `to` | ✅ | Stationsname oder Stations-ID |
 | `departure` | — | Abfahrtszeit als ISO-8601-String (z.B. `2026-06-01T10:00:00.000Z`) |
 | `results` | — | Anzahl Verbindungen (Standard: 5) |
 | `transfers` | — | Max. Umstiege (z.B. `0` für direkten Zug) |
@@ -133,7 +141,7 @@ GET http://localhost:3000/departures?station=Frankfurt(Main)Hbf&duration=30
 
 | Parameter | Pflicht | Beschreibung |
 |---|---|---|
-| `station` | ✅ | Stationsname oder IBNR |
+| `station` | ✅ | Stationsname oder Stations-ID |
 | `duration` | — | Zeitraum in Minuten (Standard: 60) |
 
 ---

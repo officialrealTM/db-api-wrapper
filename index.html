@@ -731,13 +731,17 @@
 
             const response = await fetch(url);
             const data = await response.json();
-            
+
             loadingIndicator.classList.remove('active');
 
-            if (data.journeys && data.journeys.length > 0) {
+            if (!response.ok) {
+                noResults.style.display = 'block';
+                noResults.textContent = data.error || 'Fehler beim Laden der Verbindungen.';
+            } else if (data.journeys && data.journeys.length > 0) {
                 renderJourneys(data.journeys);
             } else {
                 noResults.style.display = 'block';
+                noResults.textContent = 'Keine Verbindungen gefunden.';
             }
         } catch (err) {
             console.error('Error fetching journeys:', err);

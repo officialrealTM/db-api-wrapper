@@ -1,8 +1,8 @@
 import express from 'express';
 import cors from 'cors';
 import fs from 'fs';
-import { createClient } from 'db-vendo-client';
-import { profile as dbVendoProfile } from 'db-vendo-client/p/db/index.js';
+import { createClient } from '@motis-project/motis-fptf-client';
+import { profile as transitousProfile } from '@motis-project/motis-fptf-client/p/transitous/index.js';
 
 // Default settings
 let settings = {
@@ -45,7 +45,11 @@ function parseProducts(productsParam) {
 }
 
 async function resolveStation(client, value) {
-  if (/^\d{6,}$/.test(value)) return value;
+  // Bereits aufgelöste Transitous/MOTIS-IDs enthalten immer einen Doppelpunkt
+  // (z.B. "de-DELFI_de:16053:8010133") — kommt so eine ID rein (etwa weil das
+  // Frontend einen /locations-Vorschlag ausgewählt hat), direkt verwenden statt
+  // sie fälschlich als Freitext-Suchbegriff zu behandeln.
+  if (value.includes(':')) return value;
   const hits = await client.locations(value, { results: 1, stops: true, addresses: false });
   if (!hits.length) throw new Error(`Haltestelle nicht gefunden: "${value}"`);
   return hits[0].id;
@@ -54,7 +58,13 @@ async function resolveStation(client, value) {
 const app = express();
 const port = process.env.PORT || settings.port;
 
-const client = createClient(dbVendoProfile, 'db-api-wrapper');
+const contact = process.env.CONTACT;
+if (!contact) {
+  console.error('Fehler: CONTACT ist nicht gesetzt. Bitte .env anlegen (siehe .env.example) und CONTACT (E-Mail oder Website) eintragen.');
+  process.exit(1);
+}
+
+const client = createClient(transitousProfile, `db-api-wrapper (${contact})`, { enrichStations: false });
 
 app.use(cors());
 app.use(express.json());
