@@ -44,6 +44,41 @@ function parseProducts(productsParam) {
   return Object.fromEntries(ALL_PRODUCTS.map(p => [p, requested.includes(p)]));
 }
 
+// transitous leitet das Produkt aus dem GTFS-route_type der Feeds ab. Die
+// deutschen Feeds (DELFI) führen RE und RB beide als REGIONAL_RAIL, daher kommt
+// jeder RE als "regional" an. Für Kompatibilität mit dem früheren
+// db-vendo-Format RE/IRE/REX anhand von productName bzw. Liniennamen wieder als
+// "regionalExpress" ausweisen.
+const REGIONAL_EXPRESS = /^(IRE|RE|REX)(?=\d|\s|$)/;
+
+function normalizeLine(line) {
+  if (line?.product !== 'regional') return;
+  if (REGIONAL_EXPRESS.test(line.productName ?? '') || REGIONAL_EXPRESS.test(line.name ?? '')) {
+    line.product = 'regionalExpress';
+  }
+}
+
+function normalizeJourneys(data) {
+  for (const journey of data?.journeys ?? []) {
+    for (const leg of journey.legs ?? []) normalizeLine(leg.line);
+  }
+  return data;
+}
+
+function normalizeDepartures(data) {
+  const departures = Array.isArray(data) ? data : data?.departures ?? [];
+  for (const dep of departures) normalizeLine(dep.line);
+  return data;
+}
+
+// motis-fptf-client wirft bei MOTIS-Fehlern kein Error-Objekt, sondern das
+// rohe Fehler-JSON ({ error: "..." }) — err.message wäre dann undefined.
+function errorMessage(err) {
+  if (err instanceof Error) return err.message;
+  if (typeof err?.error === 'string') return err.error;
+  return String(err);
+}
+
 async function resolveStation(client, value) {
   // Bereits aufgelöste Transitous/MOTIS-IDs enthalten immer einen Doppelpunkt
   // (z.B. "de-DELFI_de:16053:8010133") — kommt so eine ID rein (etwa weil das
@@ -87,7 +122,7 @@ app.get('/locations', async (req, res) => {
     });
     res.json(locations);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: errorMessage(err) });
   }
 });
 
@@ -114,9 +149,9 @@ app.get('/journeys', async (req, res) => {
     if (products) options.products = products;
 
     const data = await client.journeys(fromId, toId, options);
-    res.json(data);
+    res.json(normalizeJourneys(data));
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: errorMessage(err) });
   }
 });
 
@@ -130,9 +165,9 @@ app.get('/departures', async (req, res) => {
     const data = await client.departures(stationId, {
       duration: duration ? parseInt(duration) : settings.departures.defaultDuration,
     });
-    res.json(data);
+    res.json(normalizeDepartures(data));
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: errorMessage(err) });
   }
 });
 

@@ -150,6 +150,10 @@ GET http://localhost:3000/departures?station=Frankfurt(Main)Hbf&duration=30
 
 Die Antworten von `/journeys` und `/departures` enthalten sowohl geplante Zeiten (`plannedDeparture`) als auch Echtzeiten (`departure`). Verspätungen sind zusätzlich als `departureDelay` / `arrivalDelay` in Sekunden verfügbar.
 
+**Produkte (`line.product`):** transitous leitet das Produkt aus den GTFS-Daten der Verkehrsverbünde ab, in denen RE und RB gleichermaßen als Regionalzug geführt werden. Der Wrapper weist RE, IRE und REX anhand des Liniennamens wieder als `regionalExpress` aus, damit das Format dem früheren DB-Backend entspricht (`nationalExpress` = ICE, `national` = IC/EC, `regionalExpress` = RE, `regional` = RB).
+
+**Stations-IDs:** Die IDs aus `/locations` stammen aus den jeweiligen GTFS-Feeds und können sich ändern, wenn transitous einen Feed aktualisiert. Wer IDs zwischenspeichert, sollte sie bei einem Fehler (z.B. `Could not find timetable location …`) neu über `/locations` auflösen.
+
 ---
 
 ## Disclaimer
